@@ -1,0 +1,9 @@
+# Generated data files from simulation runs
+*.npy
+output/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env

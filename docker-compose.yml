@@ -1,0 +1,25 @@
+services:
+  rl-study:
+    image: ghcr.io/jassmyna/reinforcement-learning-testing:latest
+    environment:
+      # --- Grid World dimensions ---
+      # Increase this to study scaling behaviour (e.g. 30, 50, 100)
+      GRID_SIZE: "50"
+
+      # --- Training duration ---
+      EPISODES: "5000"        # Episodes per hyperparameter combination per run
+      TOTAL_RUNS: "30"        # Independent seeds (higher = tighter confidence intervals)
+      MAX_STEPS: "1000"       # Per-episode step cap; scale with GRID_SIZE (~2*GRID_SIZE^2 is safe)
+
+      # --- Reward shaping ---
+      GOAL_REWARD: "500.0"
+      TRAP_REWARD: "-100.0"
+      STEP_COST: "-1.0"
+
+    volumes:
+      # Mount a local folder to retrieve the .npy data files and the plot after the run
+      - ./output:/app/output
+
+    # Prevent OOM kills on large grids — adjust to your server's RAM
+    mem_limit: "8g"
+    cpus: "4"
