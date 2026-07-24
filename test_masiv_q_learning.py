@@ -1,13 +1,25 @@
 import numpy as np
 import time
+import os
 
-# --- ENVIRONMENT CONFIGURATION (15x15 GridWorld) ---
-GRID_SIZE = 15
-num_states = GRID_SIZE * GRID_SIZE
+# --- ENVIRONMENT CONFIGURATION (configurable via environment variables) ---
+GRID_SIZE   = int(os.environ.get("GRID_SIZE",   15))
+num_states  = GRID_SIZE * GRID_SIZE
 num_actions = 4  # 0: Up, 1: Down, 2: Left, 3: Right
 
-GOAL_POS = (14, 14)
-TRAPS = [(3,3), (3,4), (3,5), (7,8), (7,9), (12,11), (12,12)]
+GOAL_POS    = (GRID_SIZE - 1, GRID_SIZE - 1)
+GOAL_REWARD = float(os.environ.get("GOAL_REWARD", 500.0))
+TRAP_REWARD = float(os.environ.get("TRAP_REWARD", -100.0))
+STEP_COST   = float(os.environ.get("STEP_COST",   -1.0))
+MAX_STEPS   = int(os.environ.get("MAX_STEPS",   300))
+
+# Traps scale proportionally with the grid: positions expressed as fractions of GRID_SIZE
+_G = GRID_SIZE
+TRAPS = set([
+    (_G//5,     _G//5),   (_G//5,     _G//5+1), (_G//5,     _G//5+2),
+    (_G//2,     _G//2+1), (_G//2,     _G//2+2),
+    (4*_G//5,   3*_G//4), (4*_G//5,   3*_G//4+1),
+])
 
 def step_gridworld(state, action):
     """MDP Transition Function: maps (State, Action) -> (Next State, Reward, Done)"""
@@ -23,18 +35,18 @@ def step_gridworld(state, action):
     
     # Conditional Reward Function
     if (r, c) == GOAL_POS:
-        return next_state, 500.0, True      # Goal reward
+        return next_state, GOAL_REWARD, True    # Goal reward
     elif (r, c) in TRAPS:
-        return next_state, -100.0, False    # Trap penalty
+        return next_state, TRAP_REWARD, False   # Trap penalty
     else:
-        return next_state, -1.0, False      # Step cost (time penalty)
+        return next_state, STEP_COST, False     # Step cost (time penalty)
 
 # --- HYPERPARAMETER GRID SEARCH CONFIGURATION ---
-alphas = [0.01, 0.05, 0.1, 0.5]     # Learning rates
-gammas = [0.9, 0.95, 0.99]          # Discount factors
-epsilons = [0.05, 0.1, 0.2]         # Exploration rates
-total_runs = 30                     # Statistical runs for variance suppression
-episodes = 5000                     # Training duration per run
+alphas    = [0.01, 0.05, 0.1, 0.5]  # Learning rates
+gammas    = [0.9, 0.95, 0.99]       # Discount factors
+epsilons  = [0.05, 0.1, 0.2]        # Exploration rates
+total_runs = int(os.environ.get("TOTAL_RUNS", 30))   # Statistical runs for variance suppression
+episodes   = int(os.environ.get("EPISODES",  5000))  # Training duration per run
 
 all_results = {}
 t_start = time.time()
@@ -58,7 +70,7 @@ for alpha in alphas:
                     total_r = 0
                     steps = 0
                     
-                    while not done and steps < 300: # Ceiling to prevent infinite loops
+                    while not done and steps < MAX_STEPS: # Ceiling to prevent infinite loops
                         # Epsilon-Greedy Policy Action Selection
                         if np.random.rand() < epsilon:
                             action = np.random.choice(num_actions) # Exploration
